@@ -31,7 +31,7 @@ Custom layouts can add live buttons.
   A dim dot marks hidden live entries; tap the area to recall the newest entry.
   Lob notifications keep the lob icon, use the fixed heading `lob`, and rewrite bodies containing “waiting for your input” to “lob is awaiting response”.
 - **App Controls** shows one panel at a time, with the switcher on the right.
-  The actual order is System, Teams, YouTube Music, praatvol, Stats, and Fan.
+  The actual order is System, Teams, YouTube Music, [Granola](docs/app-controls.md#granola), Stats, and Fan.
   Visual Studio Code (VS Code) remains available through `tbctl app vscode`.
 - The **Teams panel** shows the meeting name above a red elapsed timer.
   Two bordered buttons control the microphone and camera.

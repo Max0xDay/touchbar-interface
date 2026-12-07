@@ -15,7 +15,7 @@ Focus loss leaves Teams selected.
 
 ## Panels
 
-The actual layout lists `system`, `teams`, `ytmusic`, `praatvol`, `stats`, and `fan`, in that order.
+The actual layout lists `system`, `teams`, `ytmusic`, `granola`, `stats`, and `fan`, in that order.
 The registry also contains `vscode`.
 An initial selection without a valid stored identifier uses System.
 A socket selection can show any registered panel, even outside the layout's panel list.
@@ -27,7 +27,7 @@ The switcher then includes the selected panel before the configured list.
 | Teams | `teams` | The Teams icon or a graphite people tile identifies the panel. | The meeting name appears above elapsed time. Two buttons toggle the microphone and camera. |
 | YouTube Music | `ytmusic` | The Pear icon identifies the panel. | The panel shows cover, title, artist, progress, and previous/play/next controls. A cover or title tap opens Pear. |
 | VS Code | `vscode` | The Visual Studio Code (VS Code) icon identifies the panel. | A window control cycles windows. Run sends F5; Command opens the Command Palette with ⇧⌘P. |
-| praatvol | `praatvol` | A waveform tile identifies the panel in the switcher. | Room/Call buttons start capture. The panel shows recording, progress, review, and attention states. |
+| Granola | `granola` | The Granola app icon identifies the panel; a record symbol is the fallback. | One button starts or stops a room recording. It shows elapsed time while recording. |
 | Stats | `stats` | The Stats icon identifies the panel. | Four cells show processor load, memory, temperature, and network rates. A tap opens Stats. |
 | Fan | `fan` | A graphite tile contains a white fan. | A mode button, history graph, and readout control the fan. Custom replaces the graph with a slider. |
 
@@ -94,80 +94,16 @@ The memory ring shows a percentage without a percent symbol.
 The temperature cell uses a thermometer and a value, without a meter.
 Network arrows use blue for download and green for upload.
 
-## praatvol
+## Granola
 
-The panel connects directly to praatvol, not through the MTMR socket.
-Release uses `~/Library/Application Support/praatvol/control.sock`.
-Dev uses `~/Library/Application Support/praatvol-dev/control.sock`.
-The layout option `"praatvol":{"app":"dev"}` selects Dev; `"release"` is the default.
-The actual layout selects Dev.
+- **Granola not running:** Tap to launch Granola without starting a recording. If it is not installed, the tap does nothing.
+- **Record room:** Tap to open `granola://new-document?creation_source=touchbar`. This creates a note and starts recording (verified on hardware).
+- **Stop:** The button shows a red dot and elapsed `m:ss`. Tapping presses the Accessibility button labelled “Stop transcript”, or “Transcribing” if the first label is not found. `#SUGGEST_VERIFY`: This stop action is unverified on hardware with Granola 7.907.0.
 
-The protocol uses newline-delimited JavaScript Object Notation (JSON), with at most 4096 bytes before each newline.
-The client opens one `subscribe` connection while the panel remains attached.
-The client expects a version 1 snapshot within 3 seconds and reconnects after 2 seconds on disconnect.
-The client accepts bare snapshots and wrapped `{"ok":true,"status":...}` replies.
-The expected source sends snapshots on connection, on state changes, and each second during recording.
-The client closes the subscription after panel detachment.
-
-Optional progress fields can be absent or null.
-Unknown step names show a spinner and the capitalised name.
-The panel uses 30 pt height, 8 pt gaps, measured text, and tail truncation without a smaller font.
-The waveform appears only in the switcher.
-
-| State | Display and controls |
-|---|---|
-| Offline | The panel shows centred grey “praatvol offline”. |
-| Idle or failed | Equal-width Room and Call buttons fill the panel. A failed run adds a red dot to Room. |
-| Starting | A spinner and “Starting” appear beside Stop. One Stop tap cancels setup. |
-| Recording | The first row shows a red pulse, elapsed time, and Room/Call pill. The second row shows microphone and signal dots. |
-| Preparing | A spinner and label appear above a 3 pt progress line. `preparingFraction` controls the line. |
-| Uploading | `uploadFraction` controls the line and percentage. |
-| Transcribing | The panel estimates progress from `stepStartedAt` and `estimatedSeconds`, with a `~` prefix and a 95% cap. |
-| Review | “Transcribe?” appears above duration and decimal megabytes (MB). Two 56 pt buttons offer Transcribe or Keep audio only. |
-| Needs attention | An orange triangle and “Needs attention on Mac” replace the normal readout. Command buttons remain disabled. |
-| Saved | A green check and “Saved” appear for the recent save interval, then idle controls return. |
-
-Tap Stop twice within 3 seconds during recording.
-The first tap shows “Stop?” and widens the button to fit the text.
-The second tap sends `stop`.
-Panel detachment or a state change cancels confirmation.
-
-Preparing and uploading fractions cap at 0.99 while their steps remain active.
-Missing fractions or estimates leave the progress track empty and omit the percentage.
-The progress model refreshes locally each second.
-An available review warning replaces duration and size with an orange triangle and the first warning.
-The panel omits absent duration and size values.
-
-The Saved interval uses `stepStartedAt` if present and lasts less than 4 seconds from that timestamp.
-The timestamp check permits up to 2 seconds of future clock skew.
-Without `stepStartedAt`, only a live transition to Saved starts the 4-second interval.
-A first Saved snapshot without a timestamp does not flash.
-Repeated snapshots do not extend the interval.
-
-Buttons send `record-room`, `record-call`, `stop`, `transcribe`, or `keep` through separate short-lived connections.
-The review checkmark sends `{"cmd":"transcribe"}`; the cross sends `{"cmd":"keep"}`.
-The review commands require the source's review state.
-The client uses 2-second deadlines for connection, write, and reply stages.
-Commands neither retry nor change the displayed source state optimistically.
-Command errors show for 2 seconds; `notReviewing` maps to “Already answered”.
-
-Green signal dots indicate audio.
-Hollow grey dots indicate silence.
-Orange dots indicate more than 10 seconds of silence.
-Room uses one microphone dot; Call adds a system-audio dot.
-
-Review and extended progress use these optional fields from protocol addendum v1.1:
-
-- `stepStartedAt` provides the step timestamp.
-- `estimatedSeconds` provides the duration estimate.
-- `preparingFraction` provides preparation progress.
-- `durationSeconds` provides the review duration.
-- `uploadBytes` provides the review size.
-- `warnings` provides review warnings.
-
-The panel also accepts older version 1 snapshots without these fields.
-Review controls appear only if the source sends `review`.
-Run `python3 -I tests/features/test-praatvol.py` for focused checks with a temporary fake socket.
+The panel only tracks recordings started from the bar; Granola provides no API to stop or read recording state.
+If you stop inside Granola, the bar still shows Recording. Tap Stop to resync: if no stop control is found, the bar brings Granola forward and returns to Idle on that tap. If recording is still active, stop it in Granola.
+Quitting Granola also clears the bar's recording state.
+Meeting auto-recording is handled by Granola's own calendar auto-start setting, not the bar.
 
 ## Teams
 
@@ -316,16 +252,15 @@ The socket registers `fan` after a layout includes the Fan panel.
   "align": "right",
   "width": 340,
   "switcher": "right",
-  "panels": ["system", "teams", "ytmusic", "praatvol", "stats", "fan"],
+  "panels": ["system", "teams", "ytmusic", "granola", "stats", "fan"],
   "watcher": ["${REPO}/teams/teams-watch"],
-  "teams": {"directory": "${REPO}/teams"},
-  "praatvol": {"app": "dev"}
+  "teams": {"directory": "${REPO}/teams"}
 }
 ```
 
 `switcher` accepts `left` or `right`; the default is `left`.
 `panels` defaults to the registry order and rejects an empty list.
-The registry order is System, Teams, YouTube Music, VS Code, Stats, Fan, and praatvol.
+The registry order is System, Teams, YouTube Music, VS Code, Stats, Fan, and Granola.
 Unknown identifiers are ignored; a list with no known identifiers uses System.
 
 `width` sets the complete zone width, including the switcher.
@@ -357,7 +292,7 @@ The protocol requires these members:
 - `static name: String` supplies the display name.
 - `static icon() -> NSImage` supplies the icon.
 - `init(frame: NSRect)` creates the panel.
-- `refreshInterval: TimeInterval` requests a refresh interval.
+- `refreshInterval: TimeInterval` requests a refresh interval. Use `0` to disable periodic refresh.
 - `refresh()` updates the panel.
 
 1. Add the class to `AppControlsRegistry.panels` in `AppControlsItem.swift`.
@@ -387,8 +322,7 @@ The zone runs periodic refreshes only while attached and enforces a minimum inte
 | `mtmr/overlay/TeamsState.swift` | The file defines Teams snapshots, geometry, clock, and automatic selection. |
 | `mtmr/overlay/AppControlsMusicPanel.swift` | The file implements Now Playing and YouTube Music. |
 | `mtmr/overlay/AppControlsCodePanel.swift` | The file implements VS Code. |
-| `mtmr/overlay/AppControlsPraatvolPanel.swift` | The file implements praatvol controls and readouts. |
-| `mtmr/overlay/PraatvolClient.swift` | The file defines the praatvol client, snapshots, and display model. |
+| `mtmr/overlay/AppControlsGranolaPanel.swift` | The file implements the room-recording toggle and Accessibility stop. |
 | `mtmr/overlay/AppControlsStatsPanel.swift` | The file implements Stats and system metrics. |
 | `mtmr/overlay/AppControlsFanPanel.swift` | The file implements Fan, curves, and the daemon client. |
 | `mtmr/overlay/NotificationMirror.swift` | The file copies macOS notifications into the queue. |

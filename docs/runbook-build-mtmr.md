@@ -135,7 +135,6 @@ python3 -I tests/core/test-live-state.py
 python3 -I tests/core/test-tbctl.py
 python3 -I tests/features/test-live-buttons.py
 python3 -I tests/features/test-views.py
-python3 -I tests/features/test-praatvol.py
 python3 -I tests/features/test-teams.py
 python3 -I tests/features/test-usb.py
 python3 -I tests/features/test-volume.py
@@ -148,7 +147,6 @@ python3 -I tests/features/test-volume.py
 | `core/test-tbctl.py` | Remaining CLI commands, dry runs, temporary layout installation, backup retention, reply framing, and representative error exits. |
 | `features/test-live-buttons.py` | Teams event routing, state mapping, socket delivery, and idle blocking. |
 | `features/test-views.py` | Actual layout validation, notification views, prepared layout views, live visibility, and notification mirroring. |
-| `features/test-praatvol.py` | Snapshots, progress, review, Saved timing, framing, and reconnects through a fake socket. |
 | `features/test-teams.py` | Titles, snapshots, geometry, clock, and automatic selection. |
 | `features/test-usb.py` | Device/display filters, debounce, and accessory preview messages without hardware access. |
 | `features/test-volume.py` | Actual layout, native slider containers, press timing, and coalesced writes without device writes. |
@@ -303,7 +301,7 @@ The script leaves the upstream checkout unchanged.
 | `0007-status-item-wide-logo` | The patch gives the menu-bar template logo a variable-width slot and proportional sizing at 18 pt high. |
 
 Overlays implement the queue, socket, solver, live buttons, watcher supervisor, mirror, icons, and App Controls panels.
-Other overlays implement Teams state, praatvol, universal control, brightness, volume, charging particles, and USB/display monitoring.
+Other overlays implement Teams state, the Granola room-recording toggle, universal control, brightness, volume, charging particles, and USB/display monitoring.
 
 To update patch 0005, prepare upstream with patches 0001–0004 in a scratch repository.
 Record that baseline before patch 0005 and the intended edits.
