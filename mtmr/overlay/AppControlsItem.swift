@@ -8,7 +8,7 @@ protocol AppControlsPanel: NSView {
     static var name: String { get }
     static func icon() -> NSImage
     init(frame frameRect: NSRect)
-    /// Seconds between refresh() calls while the panel is on screen.
+    /// Seconds between refresh() calls while the panel is on screen; zero disables periodic refresh.
     var refreshInterval: TimeInterval { get }
     func refresh()
 }
@@ -21,7 +21,7 @@ enum AppControlsRegistry {
         AppControlsCodePanel.self,
         AppControlsStatsPanel.self,
         AppControlsFanPanel.self,
-        AppControlsPraatvolPanel.self,
+        AppControlsGranolaPanel.self,
     ]
     static let fallbackId = AppControlsSystemPanel.id
 
@@ -36,17 +36,15 @@ struct AppControlsOptions: Decodable, Equatable {
     let panels: [String]
     /// Which edge of the zone holds the switcher button.
     let switcher: Side
-    let praatvol: PraatvolAppOptions
     let teams: TeamsPanelOptions
 
-    init(panels: [String] = AppControlsRegistry.panels.map { $0.id }, switcher: Side = .left, praatvol: PraatvolAppOptions = PraatvolAppOptions(), teams: TeamsPanelOptions = TeamsPanelOptions()) {
+    init(panels: [String] = AppControlsRegistry.panels.map { $0.id }, switcher: Side = .left, teams: TeamsPanelOptions = TeamsPanelOptions()) {
         self.panels = panels
         self.switcher = switcher
-        self.praatvol = praatvol
         self.teams = teams
     }
 
-    private enum CodingKeys: String, CodingKey { case panels, switcher, praatvol, teams }
+    private enum CodingKeys: String, CodingKey { case panels, switcher, teams }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -55,10 +53,9 @@ struct AppControlsOptions: Decodable, Equatable {
             throw DecodingError.dataCorruptedError(forKey: .panels, in: container, debugDescription: "panels must not be empty")
         }
         let switcher = try container.decodeIfPresent(Side.self, forKey: .switcher) ?? .left
-        let praatvol = try container.decodeIfPresent(PraatvolAppOptions.self, forKey: .praatvol) ?? PraatvolAppOptions()
         let teams = try container.decodeIfPresent(TeamsPanelOptions.self, forKey: .teams) ?? TeamsPanelOptions()
         let knownPanels = panels.filter { AppControlsRegistry.panel($0) != nil }
-        self.init(panels: knownPanels.isEmpty ? [AppControlsRegistry.fallbackId] : knownPanels, switcher: switcher, praatvol: praatvol, teams: teams)
+        self.init(panels: knownPanels.isEmpty ? [AppControlsRegistry.fallbackId] : knownPanels, switcher: switcher, teams: teams)
     }
 }
 
@@ -208,7 +205,6 @@ final class AppControlsView: NSView {
         guard let panelType = AppControlsRegistry.panel(id) else { return }
         if let current = panel, type(of: current).id == id { return }
         let next = panelType.init(frame: content.bounds)
-        (next as? AppControlsPraatvolPanel)?.configure(options.praatvol)
         next.autoresizingMask = [.width, .height]
         let previous = panel
         panel = next
@@ -232,7 +228,7 @@ final class AppControlsView: NSView {
     private func startRefreshing() {
         refreshTimer?.invalidate()
         refreshTimer = nil
-        guard window != nil, let panel = panel else { return }
+        guard window != nil, let panel = panel, panel.refreshInterval > 0 else { return }
         let timer = Timer(timeInterval: max(0.25, panel.refreshInterval), repeats: true) { [weak self] _ in
             self?.panel?.refresh()
         }

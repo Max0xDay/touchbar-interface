@@ -93,9 +93,9 @@ The upstream repository is [My TouchBar My Rules (MTMR)](https://github.com/Toxb
 - Mac dismissal removes the database record but leaves the copied bar entry until lifetime expiry or `clear`. **Source.**
 - The queue separates lifetime from an 8-second display deadline.
   Display expiry leaves an unread dot and requires arrival, swipe, or recall to reveal another entry. **Source.**
-- The praatvol panel subscribes directly to the Dev or release control socket.
-  The client accepts version 1 snapshots with optional review and progress fields. **Source.**
-- Saved feedback uses `stepStartedAt` if available, so old Saved snapshots do not replay a recent-save interval. **Source.**
+- Granola (`com.granola.app`) creates a note and starts recording via `granola://new-document?creation_source=touchbar`. **Verified.**
+- Granola 7.907.0 ships the labels “Stop transcript” and “Transcribing”. **Source.**
+  `#SUGGEST_VERIFY`: Confirm that the Accessibility tree exposes the stop button and that pressing it stops a recording.
 
 ## 4a. Fans and ThermalForge
 
