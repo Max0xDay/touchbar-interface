@@ -21,6 +21,7 @@ final class AppControlsGranolaPanel: NSView, AppControlsPanel {
     private let toggle = NSButton(title: "", target: nil, action: nil)
     private let roomRecording = GranolaRoomRecording.shared
     private var elapsedTimer: Timer?
+    private var availabilityTimer: Timer?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -35,7 +36,10 @@ final class AppControlsGranolaPanel: NSView, AppControlsPanel {
 
     required init?(coder: NSCoder) { return nil }
 
-    deinit { elapsedTimer?.invalidate() }
+    deinit {
+        elapsedTimer?.invalidate()
+        availabilityTimer?.invalidate()
+    }
 
     override func layout() {
         super.layout()
@@ -50,7 +54,9 @@ final class AppControlsGranolaPanel: NSView, AppControlsPanel {
     @objc private func recordingChanged(_: Notification) { refresh() }
 
     func refresh() {
-        let running = roomRecording.runningApplication != nil
+        let application = roomRecording.runningApplication
+        roomRecording.reconcileRecording(with: application?.processIdentifier)
+        let running = application != nil
         let startedAt = roomRecording.startedAt
         toggle.isEnabled = !roomRecording.stopping
         toggle.isBordered = running
@@ -64,6 +70,8 @@ final class AppControlsGranolaPanel: NSView, AppControlsPanel {
             show("Granola not running", image: nil, colour: AppControlsStyle.secondaryText)
         }
         updateElapsedTimer()
+        let shouldCheckAvailability = window != nil && !running
+        updateAvailabilityTimer(shouldCheck: shouldCheckAvailability)
     }
 
     private var isVisibleRecording: Bool {
@@ -90,6 +98,20 @@ final class AppControlsGranolaPanel: NSView, AppControlsPanel {
         RunLoop.main.add(timer, forMode: .common)
     }
 
+    private func updateAvailabilityTimer(shouldCheck: Bool) {
+        guard shouldCheck else {
+            availabilityTimer?.invalidate()
+            availabilityTimer = nil
+            return
+        }
+        guard availabilityTimer == nil else { return }
+        // #COMPLETION_DRIVE: The live lookup can find Granola even if its workspace launch event was missed.
+        // #SUGGEST_VERIFY: On hardware, leave the panel visible and confirm it recovers after a missed launch event.
+        let timer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in self?.refresh() }
+        availabilityTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
     @objc private func toggleTapped() { roomRecording.toggle() }
 }
 
@@ -103,31 +125,26 @@ private final class GranolaRoomRecording {
     private(set) var startedAt: TimeInterval?
     private(set) var stopping = false
 
-    private(set) var runningApplication: NSRunningApplication?
+    var runningApplication: NSRunningApplication? {
+        return NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleIdentifier).first { !$0.isTerminated }
+    }
 
     private init() {
         let notificationCenter = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
-            _ = notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
-                self?.applicationChanged(notification)
+            _ = notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.applicationChanged()
             }
         }
-        updateRunningApplication()
     }
 
-    private func applicationChanged(_ notification: Notification) {
-        guard let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-              application.bundleIdentifier == Self.bundleIdentifier else { return }
-        updateRunningApplication()
-        if runningApplication?.processIdentifier != recordingProcessIdentifier { clearRecording() }
+    private func applicationChanged() {
+        reconcileRecording(with: runningApplication?.processIdentifier)
         publishChange()
     }
 
-    private func updateRunningApplication() {
-        runningApplication = NSWorkspace.shared.runningApplications.first { application in
-            guard application.bundleIdentifier == Self.bundleIdentifier else { return false }
-            return !application.isTerminated
-        }
+    func reconcileRecording(with processIdentifier: pid_t?) {
+        if processIdentifier != recordingProcessIdentifier { clearRecording() }
     }
 
     func toggle() {
